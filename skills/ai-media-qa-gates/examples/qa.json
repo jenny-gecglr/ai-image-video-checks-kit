@@ -1,0 +1,9 @@
+{
+  "_note": "Made-up example palette. Replace with your own. Only the keys you want to change are needed.",
+  "palette": ["#1B1B22", "#F2E9D8", "#1F7A7A", "#E36B3A", "#D4A52C"],
+  "backgrounds": {
+    "ink": "#1B1B22",
+    "cream": "#F2E9D8",
+    "teal": "#1F7A7A"
+  }
+}

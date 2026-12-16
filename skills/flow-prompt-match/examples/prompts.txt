@@ -1,0 +1,12 @@
+001 | IMAGE | 0:00.0-0:04.0
+Flat hand-drawn style, wide shot. A lighthouse on a dark cliff at dawn, one lit window, calm sea.
+
+002 | VIDEO | 0:04.0-0:09.0
+START IMAGE: P001
+Flat hand-drawn style, wide shot. The camera moves slowly towards the lit window while gulls pass.
+
+003 | IMAGE | 0:09.0-0:13.0
+Flat hand-drawn style, close shot. An old keeper's hands trimming a lamp wick on a wooden table.
+
+004 | IMAGE | 0:13.0-0:18.0
+Flat hand-drawn style, close shot. A logbook open on the table, the last line unfinished.
