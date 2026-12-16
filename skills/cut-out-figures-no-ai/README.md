@@ -1,176 +1,210 @@
 # cut-out-figures-no-ai
 
-**Ask your image generator for a flat magenta background, and get a clean transparent figure without any AI model.**
+**The magenta method: draw your figure on flat magenta, remove that colour, and get a clean transparent PNG. A bad picture is refused before it is cut.**
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-582377.svg) ![Python](https://img.shields.io/badge/Python-3-1F3026.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-8A2BE2) ![Language: Python](https://img.shields.io/badge/language-Python-blue)
 
 ## See it in ten seconds
 
-Real output on the four synthetic figures that `scripts/make_samples.py` draws.
+| The plate | The preview of the cutout, on cream and on dark |
+|---|---|
+| <img src="examples/plate_good.png" width="240" alt="A drawn person on flat magenta"> | <img src="examples/cutout_preview.png" width="360" alt="The same person cut out, on a cream and on a dark background"> |
 
 ```
-$ python scripts/cutout.py samples cut
-OK      01_teal.jpg: 327x677 -> 01_teal.png
-OK      02_violet.png: 327x677 -> 02_violet.png
-REFUSED 03_feet_cut_off.png: plate: only 96.9% of the border is #FF00FF; edge: figure reaches the bottom edge of the source
-REFUSED 04_wrong_background.png: plate: only 0.0% of the border is #FF00FF; edge: figure reaches the left, top, right, bottom edge of the source
-CUTOUT: 2/4 written
-
-$ python scripts/check_cutout.py cut
-PASS  01_teal.png 327x677 fill 41.6%
-PASS  02_violet.png 327x677 fill 41.5%
-CHECK: 2/2 pass
+python scripts/cutout.py examples/plate_good.png -o out/figure.png
 ```
+
+```
+PLATE OK
+cutout:  out/figure.png (230 x 447)
+preview: out/figure_preview.png
+WARN: 2 see-through hole(s), 2269 px in total. On the preview, check that each is a real gap and not a missing piece of the figure.
+Now look at the preview before you use the cutout.
+```
+
+Here the two holes are real: they are the gaps between the arms and the body. The purple shirt and the pink scarf stay. The sample figure is drawn by `scripts/make_samples.py` from simple shapes.
+
+## The magenta method
+
+**What it is.** Image generators usually hand you a picture with a background. Instead of trying to guess where the figure ends and the scenery begins, you decide the background in advance: make the picture on one flat loud colour, then remove that colour. What is left is your figure, ready to place on a thumbnail, a slide or a video.
+
+**Why pure magenta `#FF00FF`.** It is a very loud pink-violet: full red, no green, full blue. It is rarely found in skin, hair, wood, sky or plants, so the computer can tell background and figure apart by colour alone.
+
+**When not to use it.** Do not use it for pink, magenta or purple figures (a purple dress, a pink flamingo, a violet flower), because parts close to the background colour can be removed with it. Also skip it for glass, smoke and other see-through things.
+
+### Step 1: copy this prompt block
+
+Write what you want to see, then paste this under it in your image generator:
+
+```text
+Draw only the figure: one subject, whole, completely inside the frame, with empty space on all four sides.
+The background is one flat, uniform, pure magenta #FF00FF from edge to edge.
+No floor, no ground line, no shadow, no glow, no gradient and no texture on the background.
+No text, letters, logo, watermark, border or other objects.
+No magenta, pink or purple light on the figure.
+```
+
+### Step 2: look at what came back
+
+A picture like this is called a plate.
+
+| Good plate | Bad plate |
+|---|---|
+| <img src="examples/plate_good.png" width="240" alt="Good plate: the whole figure on flat magenta"> | <img src="examples/plate_bad.png" width="240" alt="Bad plate: feet at the bottom edge and a shadow under them"> |
+| Whole figure, space all around, one flat colour | The feet run off the bottom and there is a shadow under them |
+
+What the script says about the bad one:
+
+```
+PLATE REFUSED, nothing written.
+- The figure touches the bottom edge. Ask again: the whole figure inside the frame, with empty magenta on all four sides.
+- The background is not flat magenta (0.8% of it is off colour). Ask again: pure flat #FF00FF with no shadow, gradient, glow or texture.
+```
+
+| Fault | Fix: ask the generator again and add |
+|---|---|
+| A shadow, gradient or glow on the background | "No shadow at all. The background is one single flat colour, like a paint fill." |
+| The figure touches an edge | "Zoom out. Show the whole figure, with a wide empty margin on every side." |
+| The background is another colour, a scene or a frame | "Replace the whole background with flat pure #FF00FF, no frame and no border." |
+| A second large object or large text | "Only the one figure. Remove every other object and all writing." |
+
+### Step 3: one command
+
+```
+python scripts/cutout.py my_picture.png
+```
+
+You get `my_picture_cutout.png` and `my_picture_cutout_preview.png` next to your picture. Open the preview and look.
 
 ## Why this exists
 
-Animated videos made from generated images need figures as separate layers. Cutting a figure out of a finished scene leaves bits of background and cut-off legs. Background-removal models struggle when the figure and the background share a colour. What worked in the project this comes from was simpler: generate the figure alone, on flat `#FF00FF`, a colour the character does not use, and remove that colour with arithmetic.
+A cutout often looks fine on the white page of an image viewer and then shows a pink rim on a dark thumbnail, or has lost a hand to a shadow. Those faults usually start in the plate, so checking it first saves you from polishing a picture that should have been generated again. And a colour key that removes pink everywhere would also eat a pink scarf.
 
 ## How it works
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"Georgia, serif","primaryColor":"#1F3026","primaryTextColor":"#C7B3A3","primaryBorderColor":"#8F8E66","lineColor":"#8F8E66","edgeLabelBackground":"#1F3026","tertiaryTextColor":"#C7B3A3"}}}%%
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Georgia, serif","primaryColor":"#1F3026","primaryTextColor":"#E6D9CC","primaryBorderColor":"#8F8E66","lineColor":"#8F8E66","edgeLabelBackground":"#1F3026","tertiaryTextColor":"#E6D9CC"}}}%%
 flowchart TD
-    ask["Generate the figure alone<br/>on flat magenta"] --> plate{"Border ring is key colour<br/>and figure stays off the edge?"}
-    plate -->|no| redo["Refused:<br/>generate it again"]
-    plate -->|yes| key["cutout.py<br/>colour distance, unmix, despill,<br/>pull in 1 px, crop, pad"]
-    key --> check["check_cutout.py<br/>C1 to C4"]
-    check --> eye{"Look at it on a<br/>dark and a light ground"}
-    eye --> layer["Layer for animation"]
-    classDef cBase fill:#1F3026,stroke:#8F8E66,color:#C7B3A3,stroke-width:1.5px
-    classDef cGate fill:#582377,stroke:#A3787B,color:#E6D9CC,stroke-width:1.5px
-    classDef cTool fill:#C7B3A3,stroke:#8F8E66,color:#1D0C15,stroke-width:1.5px
-    classDef cOut fill:#77732C,stroke:#C7B3A3,color:#F2E8DD,stroke-width:1.5px
-    class ask,redo cBase
-    class plate,key,check cTool
-    class eye cGate
-    class layer cOut
+    P["Prompt block"]:::cBase --> I["Image generator makes the plate"]:::cBase
+    I --> C["cutout.py checks the plate"]:::cTool
+    C --> G{"Plate OK?"}:::cGate
+    G -->|"no, with reasons"| I
+    G -->|"yes"| K["Colour key, soft edge, spill removal, crop"]:::cTool
+    K --> R["Result checks: fringe, holes, size"]:::cTool
+    R --> O["Transparent PNG and preview"]:::cOut
+    O --> U{"You like the preview?"}:::cGate
+    U -->|"no"| I
+    U -->|"yes"| D["Use the cutout"]:::cOut
+    classDef cBase fill:#1F3026,stroke:#8F8E66,color:#E6D9CC,stroke-width:1.5px
+    classDef cGate fill:#4A1F5E,stroke:#A3787B,color:#F2E8DD,stroke-width:1.5px
+    classDef cTool fill:#2E4A38,stroke:#8F8E66,color:#F2E8DD,stroke-width:1.5px
+    classDef cOut fill:#5B2A55,stroke:#C7B3A3,color:#F2E8DD,stroke-width:1.5px
 ```
 
-How one pixel is treated:
+**The measure.** Each pixel gets a score: the smaller of red and blue, minus green, divided by 255. Pure magenta scores 1; grey, brown and most skin tones score 0.
 
-| Colour distance to the key | Result |
-|---|---|
-| 70 or less | Transparent |
-| Between 70 and 140 | Partly transparent; the key colour is subtracted from the mix |
-| 140 or more | Opaque |
-
-Distance is measured in plain RGB.
+**The cut.** Pixels scoring 0.9 or more are removed, wherever they are, so gaps inside the figure open up. Only a narrow band next to them (3 px by default) is softened. There, each pixel is read as a mix of magenta and the figure colour just inside the edge, and the magenta part is taken out. Pixels further inside are not touched.
 
 ## Quick start
 
-```bash
+```
 git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 cd ai-image-video-checks-kit/skills/cut-out-figures-no-ai
 pip install numpy pillow
-python scripts/make_samples.py samples
-python scripts/cutout.py samples cut
-python scripts/check_cutout.py cut
+python scripts/selftest.py
+python scripts/cutout.py examples/plate_bad.png --check-only
+python scripts/cutout.py examples/plate_good.png -o out/figure.png
 ```
-
-A line for your image prompt:
-
-```
-Full body, the whole figure inside the frame with space around it, on a completely flat
-solid magenta #FF00FF background. No shadow, no floor, no gradient. No magenta, pink or
-purple anywhere on the figure.
-```
-
-Generators do not always obey. That is what the refusals and the checker are for.
 
 ## Options
 
-`cutout.py INPUT OUTPUT_DIR`
-
-| Option | Default | Meaning |
+| Option | Meaning | Default |
 |---|---|---|
-| `--key` | `#FF00FF` | Background colour; `#00FF00` works too |
-| `--pad` | 24 | Transparent pixels around the figure |
-| `--t0`, `--t1` | 70, 140 | Where transparency starts and ends |
-| `--despill` | `edge` | Remove key tint near the edge, `all` over the figure, or `none` |
-| `--edge-width` | 4 | Width of the despill band |
-| `--shrink` | 1 | Pull the matte in, in pixels |
-| `--min-plate` | 0.98 | Required key share of the outer 5 percent ring |
-| `--force` | off | Write refused plate and edge cases anyway |
-| `--model` | none | Fallback through `rembg` for other backgrounds, e.g. `birefnet-general` |
+| `PLATE` | The picture to cut | required |
+| `-o OUT`, `--out OUT` | Output PNG; the preview gets `_preview` added to its name | `<plate>_cutout.png` |
+| `--check-only` | Check the plate and write nothing | off |
+| `--pad N` | Transparent margin around the figure, in pixels | 24 |
+| `--band N` | Width of the soft, despilled edge, in pixels | 3 |
+| `--min-size X` | Warn if the figure spans less than this share of the plate's width and height | 0.5 |
 
-`check_cutout.py PATH`
+| Exit code | Meaning |
+|---|---|
+| 0 | Fine |
+| 1 | Cut made, read the warnings |
+| 2 | Plate refused, nothing written |
+| 3 | File problem, for example the output already exists |
 
-| Rule | Passes when | Option |
-|---|---|---|
-| C1 margin | A strip on all four sides is fully transparent | `--margin` (6) |
-| C2 fill | Mean opacity is 3 to 95 percent | |
-| C3 transparency | The file has transparent pixels | |
-| C4 key left over | Key colour on 0.5 percent of the figure or less | `--key` |
-
-Exit codes: `0` all good, `1` something refused or failed, `2` input error.
-
-A note on C1: `cutout.py` adds padding, so its own output always has a margin. C1 is useful for PNG files that come from somewhere else. A figure cut off by the source frame is caught by the `edge` refusal, before cropping.
+An existing file is never overwritten.
 
 ## Use it as a Claude Code skill
 
-```bash
+```
 # skip the clone if you already have it
 git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
 cp -r ai-image-video-checks-kit/skills/cut-out-figures-no-ai ~/.claude/skills/
 ```
 
-Then ask Claude to cut your figures out. `SKILL.md` has the steps and the two points where it waits for your yes.
+Then ask Claude Code for a character or object with a transparent background. `SKILL.md` gives it the prompt block, makes it check the plate first and makes it wait for your yes on the preview.
 
 ## What makes it different
 
-- It refuses bad input instead of producing a bad cut: a background that is not flat key colour, or a figure touching the frame.
-- The despill is limited to a band at the edge by default, so pink or violet inside a figure keeps its colour.
-- A separate checker looks at the finished PNG files.
-- No model download, no GPU, no service. Two small scripts on numpy and Pillow.
+- It teaches the whole method, from the prompt to the final look, not only the cutting.
+- A bad plate is refused with a sentence you can send back to the generator.
+- Pink and purple areas inside the figure are not despilled.
+- The result is checked for fringe, holes and a figure that is too small.
+- You get a preview on a light and a dark background, where edge faults are easier to see.
 
 ## How it compares
 
-| Tool | It is stronger at | This repository adds |
+| Alternative | Where it is stronger | What this adds |
 |---|---|---|
-| `rembg`, BiRefNet and other matting models | Any background, hair, soft and semi-transparent edges | Predictable results when you control the background, with no model |
-| Chroma key in a video editor | Video, manual fine tuning, holdout masks | Batch of stills, refusal rules, a checker |
-| ImageMagick `-fuzz -transparent` | Already installed in many places; one line | Soft edges, unmixing, despill, checks |
-| Generators with a transparent output option | No keying at all, when the option exists and works | A route for generators without it |
+| AI background removers | Work on any background, including photos, and handle hair better | Runs locally with two libraries, and the rule for what gets removed is a few lines you can read |
+| Magic wand or colour range in an image editor | Full control by hand | The same steps every time, plus checks before and after |
+| Chroma key in a video editor | Works on moving footage | Made for still pictures: crop, margin, transparent PNG, preview |
 
 ## Requirements
 
 | Tool | Needed for | How to get it |
 |---|---|---|
 | Python 3 | Everything | python.org |
-| numpy, Pillow | Everything | `pip install numpy pillow` |
-| rembg (optional) | Only `--model` | `pip install rembg` |
-
-Tested on Windows 11 with Python 3.14.10, Pillow 13.0.0 and numpy 2.5.5.
+| numpy, Pillow | Reading and cutting pictures | `pip install numpy pillow` |
+| An image generator | Making the plate | Your choice; the script does not call one |
+| Claude Code | Only the skill use | Anthropic |
 
 ## Test it yourself
 
-```bash
-python -B scripts/selftest.py
+```
+python scripts/selftest.py
 ```
 
-It ends with `SELFTEST OK 20/20`.
+It draws good and bad plates in a temporary folder, cuts them and ends with `SELFTEST OK 24/24`.
+
+To draw the example pictures into a new folder:
+
+```
+python scripts/make_samples.py --out my_samples
+```
 
 ## FAQ
 
-**Why magenta and not green?**
-The characters in the source project used teal, mustard, tomato red and cream, but no magenta. Pick a colour your figure does not contain.
+**My generator does not give exact `#FF00FF`. Is that a problem?**
+A small drift is fine: each colour channel may be off by up to 40 on almost all of the background. A clearly duller or shaded magenta is refused.
 
-**My figure is pink.**
-Use `--key "#00FF00"` and ask for a green background.
+**Why am I warned about holes?**
+A gap between an arm and the body is a hole, and so is a piece of the figure that happened to be magenta. Only you can tell them apart, on the preview.
 
-**Can it take a figure out of a scene?**
-No. Generate the figure on its own.
+**Can I cut two characters?**
+Make one plate for each. Two large subjects on one plate are refused.
 
 ## Limitations
 
-- Any pixel close to the key colour is removed, wherever it is: distance 140 or less becomes partly or fully transparent. Hot pink is inside that range for a magenta key.
-- Fine hair, glass, smoke and soft shadows are poor cases for this method.
-- The matte is shrunk by one pixel, which can thin very fine lines; use `--shrink 0`.
-- JPEG inputs with strong compression can leave a rough edge.
-- `--despill edge` leaves reflected magenta light inside the figure; `--despill all` removes it and also shifts pink and violet.
-- The selftest and the examples use drawn figures.
+- Not for pink, magenta or purple figures at or near the background colour.
+- Glass, smoke, motion blur and fine loose hair do not come out well.
+- Very thin parts have no inside colour to compare with, so purple ones may lose colour.
+- Small stray marks are kept and counted in a note; they are not erased.
+- The script cannot read: small text is only noticed as a small separate bit.
+- Still pictures only, one at a time.
 
 ## License
 

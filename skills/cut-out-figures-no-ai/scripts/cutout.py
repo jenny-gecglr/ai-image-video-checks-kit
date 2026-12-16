@@ -1,208 +1,316 @@
 #!/usr/bin/env python3
-"""Cut a figure out of a flat key-colour background (magenta by default). No model needed.
+"""Check a figure drawn on flat #FF00FF, cut it out, check the cutout.
 
-  python scripts/cutout.py INPUT OUTPUT_DIR [options]
-
-INPUT is an image or a folder of images. For each one a transparent PNG is written,
-cropped to the figure with --pad empty pixels on every side.
-
-A file is refused (nothing written, exit code 1) when:
-  plate  the outer 5 percent ring of the image is less than --min-plate key colour
-  edge   the figure reaches the edge of the source image, so part of it may be cut off
-  empty  no figure is left after keying
-Use --force to write plate and edge cases anyway.
-
-Exit codes: 0 all written, 1 at least one refused, 2 input error.
+Exit codes: 0 fine, 1 cut made but with warnings, 2 plate refused, 3 file error.
+No existing file is ever overwritten.
 """
 import argparse
 import sys
 from pathlib import Path
 
-sys.dont_write_bytecode = True
+import numpy as np
+from PIL import Image
 
-EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+KEY = np.array([255, 0, 255], dtype=np.float32)
+CREAM = (243, 235, 216)
+DARK = (30, 26, 36)
 
-
-class InputError(Exception):
-    pass
-
-
-def parse_hex(text):
-    t = text.lstrip("#")
-    try:
-        if len(t) != 6:
-            raise ValueError
-        return tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
-    except ValueError:
-        raise InputError(f"not a #RRGGBB colour: {text}")
+FLAT_TOLERANCE = 40      # largest channel distance from #FF00FF that still counts as flat
+FLAT_ALLOWED = 0.005     # share of background pixels allowed outside the tolerance
+LARGE_SHARE = 0.08       # a second blob this big, relative to the largest, is a second subject
+KEY_HIGH = 0.90          # score from here up is pure background
+KEY_LOW = 0.10           # edge pixels within half of this of opaque become opaque
 
 
-def key_like(rgb, key):
-    """True where a pixel looks like the key colour, channel by channel."""
-    import numpy as np
-    mask = np.ones(rgb.shape[:2], bool)
-    for i, v in enumerate(key):
-        mask &= (rgb[..., i] > v - 85) if v >= 128 else (rgb[..., i] < v + 110)
-    return mask
+def score(rgb):
+    """Chroma measure: how far red and blue both stand above green, 0 to 1."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return np.clip((np.minimum(r, b) - g) / 255.0, 0.0, 1.0)
 
 
-def plate_ratio(image, key_hex):
-    """Share of the outer 5 percent ring that is key colour."""
-    import numpy as np
-    rgb = np.asarray(image.convert("RGB"), dtype=np.float32)
-    h, w = rgb.shape[:2]
-    k = max(1, int(min(h, w) * 0.05))
-    ring = np.zeros((h, w), bool)
-    ring[:k] = ring[-k:] = True
-    ring[:, :k] = ring[:, -k:] = True
-    return float(key_like(rgb, parse_hex(key_hex))[ring].mean())
+def grow(mask, steps):
+    """Grow a True region by `steps` pixels in all eight directions."""
+    out = mask.copy()
+    for _ in range(steps):
+        tall = out.copy()
+        tall[1:] |= out[:-1]
+        tall[:-1] |= out[1:]
+        out = tall.copy()
+        out[:, 1:] |= tall[:, :-1]
+        out[:, :-1] |= tall[:, 1:]
+    return out
 
 
-def key_cut(image, key_hex="#FF00FF", t0=70.0, t1=140.0, despill="edge", edge_width=4, shrink=1):
-    """RGBA image.
+def label(mask):
+    """8-connected components of a boolean image. Returns (labels, sizes); label 0 is outside."""
+    parent = [0]
 
-    Colour distance to the key: up to t0 is background, from t1 on is figure, soft in
-    between. Mixed edge pixels are unmixed from the key colour, the remaining tint is
-    removed, and the matte is pulled in by `shrink` pixels.
-    """
-    import numpy as np
-    from PIL import Image, ImageFilter
-    key = np.array(parse_hex(key_hex), dtype=np.float32)
-    rgb = np.asarray(image.convert("RGB"), dtype=np.float32)
-    dist = np.sqrt(((rgb - key) ** 2).sum(axis=2))
-    alpha = np.clip((dist - t0) / (t1 - t0), 0.0, 1.0)
-    a3 = alpha[..., None]
-    fg = np.where(a3 > 0.02, (rgb - (1.0 - a3) * key) / np.maximum(a3, 0.02), rgb)
-    fg = np.clip(fg, 0, 255)
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
 
-    high = [i for i in range(3) if key[i] >= 128]
-    low = [i for i in range(3) if key[i] < 128]
-    if despill != "none" and high and low:
-        spill = np.clip(fg[..., high].min(axis=2) - fg[..., low].max(axis=2), 0, None)
-        if despill == "edge":
-            solid = Image.fromarray(np.where(alpha >= 0.99, 255, 0).astype(np.uint8))
-            inner = np.asarray(solid.filter(ImageFilter.MinFilter(2 * edge_width + 1)))
-            spill = np.where(inner == 255, 0, spill)
-        for i in high:
-            fg[..., i] -= spill
+    runs, previous = [], []
+    for y in range(mask.shape[0]):
+        edges = np.flatnonzero(np.diff(np.concatenate(([0], mask[y].view(np.int8), [0]))))
+        current, j = [], 0
+        for start, end in zip(edges[::2].tolist(), edges[1::2].tolist()):
+            while j < len(previous) and previous[j][1] < start:
+                j += 1
+            found, k = 0, j
+            while k < len(previous) and previous[k][0] <= end:
+                root = find(previous[k][2])
+                if not found:
+                    found = root
+                elif root != found:
+                    parent[root] = found
+                k += 1
+            if not found:
+                found = len(parent)
+                parent.append(found)
+            current.append((start, end, found))
+            runs.append((y, start, end, found))
+        previous = current
 
-    a8 = Image.fromarray((alpha * 255.0).astype(np.uint8))
-    for _ in range(shrink):
-        a8 = a8.filter(ImageFilter.MinFilter(3))
-    out = np.dstack([np.clip(fg, 0, 255), np.asarray(a8, dtype=np.float32)]).astype(np.uint8)
-    return Image.fromarray(out)
-
-
-def model_cut(image, session_box, model):
-    try:
-        from rembg import new_session, remove
-    except ImportError:
-        raise InputError("--model needs the rembg package: pip install rembg")
-    if not session_box:
-        session_box.append(new_session(model))
-    return remove(image, session=session_box[0]).convert("RGBA")
-
-
-def visible_box(rgba):
-    return rgba.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    labels = np.zeros(mask.shape, dtype=np.int32)
+    names, sizes = {}, [0]
+    for y, start, end, raw in runs:
+        root = find(raw)
+        if root not in names:
+            names[root] = len(sizes)
+            sizes.append(0)
+        labels[y, start:end] = names[root]
+        sizes[names[root]] += end - start
+    return labels, np.array(sizes)
 
 
-def place(rgba, pad):
-    from PIL import Image
-    cut = rgba.crop(visible_box(rgba))
-    canvas = Image.new("RGBA", (cut.width + 2 * pad, cut.height + 2 * pad), (0, 0, 0, 0))
-    canvas.paste(cut, (pad, pad), cut)
-    return canvas
+def border_labels(labels):
+    edge = np.concatenate((labels[0], labels[-1], labels[:, 0], labels[:, -1]))
+    return np.unique(edge[edge > 0])
 
 
-def process(path, out_dir, args, session_box):
-    """-> (written: bool, message)."""
-    from PIL import Image
-    try:
-        image = Image.open(path).convert("RGB")
-    except Exception as e:
-        raise InputError(f"cannot read {path}: {e}")
-    notes = []
-    if args.model:
-        rgba = model_cut(image, session_box, args.model)
-    else:
-        ratio = plate_ratio(image, args.key)
-        if ratio < args.min_plate:
-            notes.append(f"plate: only {ratio:.1%} of the border is {args.key}")
-        rgba = key_cut(image, args.key, args.t0, args.t1, args.despill, args.edge_width, args.shrink)
-    box = visible_box(rgba)
-    if not box:
-        return False, "empty: no figure found"
-    w, h = rgba.size
-    margin = 1 + args.shrink
-    sides = [name for name, hit in (("left", box[0] <= margin), ("top", box[1] <= margin),
-                                    ("right", box[2] >= w - margin), ("bottom", box[3] >= h - margin)) if hit]
+def analyse(rgb):
+    """Split a plate into outside background and figure, and list what is wrong with it."""
+    s = score(rgb)
+    # A generator rarely hits pure magenta, so scores are read relative to this plate's own border.
+    rim = np.concatenate((s[:2].ravel(), s[-2:].ravel(), s[:, :2].ravel(), s[:, -2:].ravel()))
+    level = float(np.median(rim))
+    if level >= 0.5:
+        s = np.clip(s / level, 0.0, 1.0)
+    magentaish = s >= 0.5
+    ring = max(2, min(s.shape) // 100)
+    edge = np.concatenate((magentaish[:ring].ravel(), magentaish[-ring:].ravel(),
+                           magentaish[:, :ring].ravel(), magentaish[:, -ring:].ravel()))
+    info = {"score": s, "problems": [], "small_bits": 0}
+    if edge.mean() < 0.5:
+        info["problems"].append(
+            "The border is not flat magenta. Ask again: the background must be one flat pure "
+            "#FF00FF, edge to edge, with no scene, frame or border.")
+        return info
+
+    bg_labels, _ = label(magentaish)
+    outside = np.isin(bg_labels, border_labels(bg_labels))
+    figure = ~outside & (s < KEY_HIGH)
+    labels, sizes = label(figure)
+    specks = max(4, s.size // 50000)
+    real = np.flatnonzero(sizes >= specks)
+    if real.size == 0:
+        info["problems"].append("No figure found. Ask again for one whole figure on flat #FF00FF.")
+        return info
+
+    solid = np.isin(labels, real)
+    sides = [name for name, strip in (("top", solid[:2]), ("bottom", solid[-2:]),
+                                      ("left", solid[:, :2]), ("right", solid[:, -2:]))
+             if strip.any()]
     if sides:
-        notes.append(f"edge: figure reaches the {', '.join(sides)} edge of the source")
-    if notes and not args.force:
-        return False, "; ".join(notes)
-    canvas = place(rgba, args.pad)
-    target = out_dir / f"{path.stem}.png"
-    if target.resolve() == path.resolve():
-        raise InputError(f"output would overwrite the input: {path}")
-    canvas.save(target)
-    extra = f"  (forced: {'; '.join(notes)})" if notes else ""
-    return True, f"{canvas.width}x{canvas.height} -> {target.name}{extra}"
+        info["problems"].append(
+            "The figure touches the %s edge. Ask again: the whole figure inside the frame, "
+            "with empty magenta on all four sides." % " and ".join(sides))
+
+    clear = outside & ~grow(figure, 4)
+    if clear.any():
+        off = np.abs(rgb[clear] - KEY).max(axis=1) > FLAT_TOLERANCE
+        if off.mean() > FLAT_ALLOWED:
+            info["problems"].append(
+                "The background is not flat magenta (%.1f%% of it is off colour). Ask again: "
+                "pure flat #FF00FF with no shadow, gradient, glow or texture." % (100 * off.mean()))
+
+    large = int((sizes[real] >= LARGE_SHARE * sizes[real].max()).sum())
+    if large > 1:
+        info["problems"].append(
+            "There are %d large separate subjects. Ask again: one figure alone, with no other "
+            "objects and no text." % large)
+    info["small_bits"] = int(real.size - large)
+    return info
 
 
-def build_parser():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("input", help="image or folder")
-    ap.add_argument("output", help="folder for the PNG files")
-    ap.add_argument("--key", default="#FF00FF", help="background colour (default magenta)")
-    ap.add_argument("--pad", type=int, default=24, help="transparent pixels around the figure (default 24)")
-    ap.add_argument("--t0", type=float, default=70.0, help="colour distance counted as background (default 70)")
-    ap.add_argument("--t1", type=float, default=140.0, help="colour distance counted as figure (default 140)")
-    ap.add_argument("--despill", choices=["edge", "all", "none"], default="edge",
-                    help="where to remove key tint: near the edge (default), everywhere, or not at all")
-    ap.add_argument("--edge-width", type=int, default=4, help="width of the despill band in pixels (default 4)")
-    ap.add_argument("--shrink", type=int, default=1, help="pull the matte in by this many pixels (default 1)")
-    ap.add_argument("--min-plate", type=float, default=0.98, help="required key share of the border ring (default 0.98)")
-    ap.add_argument("--model", help="fallback for non-key backgrounds: a rembg model, e.g. birefnet-general")
-    ap.add_argument("--force", action="store_true", help="write plate and edge cases anyway")
-    return ap
+def spread(values, known, steps):
+    """Carry values outward from the `known` pixels, averaging neighbours, `steps` pixels far."""
+    out = np.where(known, values, 0.0).astype(np.float32)
+    known = known.copy()
+    height, width = out.shape
+    for _ in range(steps):
+        have = np.pad(known.astype(np.float32), 1)
+        data = np.pad(out * known, 1)
+        total, count = np.zeros_like(out), np.zeros_like(out)
+        for dy in (0, 1, 2):
+            for dx in (0, 1, 2):
+                total += data[dy:dy + height, dx:dx + width]
+                count += have[dy:dy + height, dx:dx + width]
+        new = ~known & (count > 0)
+        out[new] = total[new] / count[new]
+        known |= new
+    return out
+
+
+def key_out(rgb, s, band):
+    """Return RGBA. Only pixels within `band` of the background are softened and despilled.
+
+    Each edge pixel is read as a mix of magenta and the figure colour just inside it, so a
+    purple or pink part keeps its own colour right up to the edge.
+    """
+    core = s >= KEY_HIGH
+    key = np.median(rgb[core], axis=0) if core.any() else KEY   # the plate's real background colour
+    near = grow(core, band) & ~core
+    own = np.minimum(spread(s, ~core & ~near, band + 1), 0.6)
+
+    alpha = np.ones(s.shape, dtype=np.float32)
+    alpha[near] = np.clip((1.0 - s[near]) / (1.0 - own[near]), 0.0, 1.0)
+    alpha[near & (alpha > 1.0 - KEY_LOW / 2)] = 1.0
+    alpha[core] = 0.0
+
+    colour = rgb.copy()
+    mixed = near & (alpha > 0) & (alpha < 1)
+    a = alpha[mixed][:, None]
+    colour[mixed] = np.clip((rgb[mixed] - (1.0 - a) * key) / a, 0, 255)
+
+    excess = np.minimum(colour[..., 0], colour[..., 2]) - colour[..., 1] - own * 255.0
+    excess = np.where(near, np.maximum(excess, 0), 0)
+    colour[..., 0] -= excess
+    colour[..., 2] -= excess
+    colour[alpha == 0] = 0
+    return np.dstack((colour, alpha * 255.0)).round().clip(0, 255).astype(np.uint8)
+
+
+def crop(rgba, pad):
+    """Crop to the visible pixels and add `pad` transparent pixels on every side."""
+    ys, xs = np.nonzero(rgba[..., 3] > 8)
+    box = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    return np.pad(box, ((pad, pad), (pad, pad), (0, 0))), box.shape[:2]
+
+
+def check_result(rgba, box, plate_size, min_size):
+    warnings = []
+    alpha = rgba[..., 3]
+    rgb = rgba[..., :3].astype(np.float32)
+    outside = alpha <= 32
+    rim = ~outside & grow(outside, 2)
+    if rim.any():
+        s = score(rgb)
+        own = spread(s, ~outside & ~grow(outside, 3), 6)
+        fringe = float((s[rim] > own[rim] + 0.25).mean())
+        if fringe > 0.02:
+            warnings.append("Magenta fringe on %.1f%% of the edge. Try --band 4, or ask for a "
+                            "new plate with no magenta light on the figure." % (100 * fringe))
+
+    padded = np.pad(alpha < 128, 1, constant_values=True)
+    labels, sizes = label(padded)
+    inner = np.setdiff1d(np.arange(1, sizes.size), border_labels(labels))
+    holes = inner[sizes[inner] >= 12]
+    if holes.size:
+        warnings.append("%d see-through hole(s), %d px in total. On the preview, check that each "
+                        "is a real gap and not a missing piece of the figure."
+                        % (holes.size, int(sizes[holes].sum())))
+
+    share = max(box[0] / plate_size[0], box[1] / plate_size[1])
+    if share < min_size:
+        warnings.append("The figure is small: it spans %d%% of the plate. Ask again for a figure "
+                        "that fills more of the frame." % round(100 * share))
+    return warnings
+
+
+def preview(rgba, height=600):
+    """The cutout on cream and on dark, side by side."""
+    cut = Image.fromarray(rgba, "RGBA")
+    if cut.height > height:
+        cut = cut.resize((max(1, round(cut.width * height / cut.height)), height), Image.LANCZOS)
+    sheet = Image.new("RGBA", (cut.width * 2, cut.height), CREAM + (255,))
+    sheet.paste(DARK + (255,), (cut.width, 0, cut.width * 2, cut.height))
+    sheet.alpha_composite(cut, (0, 0))
+    sheet.alpha_composite(cut, (cut.width, 0))
+    return sheet.convert("RGB")
+
+
+def save_new(image, path):
+    """Write a PNG only if nothing is at `path` yet."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "xb") as handle:
+        image.save(handle, format="PNG", optimize=True)
+
+
+def load(path):
+    with Image.open(path) as image:
+        return np.array(image.convert("RGB"), dtype=np.float32)
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = argparse.ArgumentParser(description="Cut a figure out of a flat #FF00FF plate.")
+    parser.add_argument("plate", type=Path, help="picture of the figure on flat #FF00FF")
+    parser.add_argument("-o", "--out", type=Path, help="output PNG (default: <plate>_cutout.png)")
+    parser.add_argument("--check-only", action="store_true", help="check the plate, write nothing")
+    parser.add_argument("--pad", type=int, default=24, help="transparent margin in px (default 24)")
+    parser.add_argument("--band", type=int, default=3,
+                        help="width of the soft, despilled edge in px (default 3)")
+    parser.add_argument("--min-size", type=float, default=0.5,
+                        help="warn if the figure spans less of the plate than this (default 0.5)")
+    args = parser.parse_args(argv)
+    if args.pad < 0 or args.band < 1:
+        parser.error("--pad must be 0 or more and --band 1 or more")
+
+    out = args.out or args.plate.with_name(args.plate.stem + "_cutout.png")
+    seen = out.with_name(out.stem + "_preview.png")
+    if not args.check_only:
+        if out.suffix.lower() != ".png":
+            print("ERROR: the output name must end in .png")
+            return 3
+        taken = [str(p) for p in (out, seen) if p.exists()]
+        if taken:
+            print("ERROR: already there, nothing overwritten: " + ", ".join(taken))
+            return 3
     try:
-        try:
-            import numpy  # noqa: F401
-            from PIL import Image  # noqa: F401
-        except ImportError as e:
-            raise InputError(f"numpy and Pillow are required: pip install numpy pillow ({e})")
-        parse_hex(args.key)
-        if args.t1 <= args.t0 or args.pad < 0 or args.shrink < 0 or args.edge_width < 1:
-            raise InputError("need t1 > t0, pad >= 0, shrink >= 0, edge-width >= 1")
-        source = Path(args.input)
-        if source.is_dir():
-            files = sorted(x for x in source.iterdir() if x.suffix.lower() in EXTENSIONS)
-        elif source.is_file():
-            files = [source]
-        else:
-            raise InputError(f"no such file or folder: {source}")
-        if not files:
-            raise InputError(f"no images in {source}")
-        stems = [f.stem.lower() for f in files]
-        if len(stems) != len(set(stems)):
-            raise InputError("two inputs share a name and would write the same PNG")
-        out_dir = Path(args.output)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        session_box, written = [], 0
-        for f in files:
-            ok, message = process(f, out_dir, args, session_box)
-            written += ok
-            print(f"{'OK     ' if ok else 'REFUSED'} {f.name}: {message}")
-        print(f"CUTOUT: {written}/{len(files)} written")
-        return 0 if written == len(files) else 1
-    except InputError as e:
-        print(f"ERROR: {e}", file=sys.stderr)
+        rgb = load(args.plate)
+    except (OSError, ValueError) as error:
+        print("ERROR: cannot read the plate: %s" % error)
+        return 3
+
+    info = analyse(rgb)
+    if info["problems"]:
+        print("PLATE REFUSED, nothing written.")
+        for problem in info["problems"]:
+            print("- " + problem)
         return 2
+    print("PLATE OK")
+    if info["small_bits"]:
+        print("NOTE: %d small separate bit(s) are kept. Look for stray text or specks."
+              % info["small_bits"])
+    if args.check_only:
+        return 0
+
+    rgba, box = crop(key_out(rgb, info["score"], args.band), args.pad)
+    warnings = check_result(rgba, box, rgb.shape[:2], args.min_size)
+    try:
+        save_new(Image.fromarray(rgba, "RGBA"), out)
+        save_new(preview(rgba), seen)
+    except OSError as error:
+        print("ERROR: could not write: %s" % error)
+        return 3
+    print("cutout:  %s (%d x %d)" % (out, rgba.shape[1], rgba.shape[0]))
+    print("preview: %s" % seen)
+    for warning in warnings:
+        print("WARN: " + warning)
+    print("Now look at the preview before you use the cutout.")
+    return 1 if warnings else 0
 
 
 if __name__ == "__main__":

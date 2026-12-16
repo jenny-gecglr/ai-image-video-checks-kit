@@ -1,113 +1,124 @@
 #!/usr/bin/env python3
-"""Self test. Draws its own figures in a temporary folder and breaks every rule once.
-
-  python -B scripts/selftest.py      Exit 0 = all cases passed, 1 = at least one failed.
-"""
-import argparse
+"""Run the cutter on drawn plates in a temporary folder. Ends with SELFTEST OK n/n."""
 import contextlib
 import io
 import sys
 import tempfile
 from pathlib import Path
 
-sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import check_cutout  # noqa: E402
-import cutout  # noqa: E402
-import make_samples as m  # noqa: E402
+import numpy as np
+from PIL import Image, ImageDraw
 
-CASES = []
+import cutout
+import make_samples as samples
 
-
-def case(name, ok):
-    CASES.append((name, bool(ok)))
+results = []
 
 
-def quiet(func, argv):
-    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-        return func([str(x) for x in argv])
+def check(name, condition):
+    results.append(bool(condition))
+    print("%s  %s" % ("pass" if condition else "FAIL", name))
 
 
-def run(tmp):
-    from PIL import Image, ImageDraw
-    src, out = tmp / "src", tmp / "out"
-    m.build(src)
-    code = quiet(cutout.main, [src, out])
-    written = sorted(p.name for p in out.glob("*.png"))
-    case("good figures are written, bad ones refused", code == 1 and written == ["01_teal.png", "02_violet.png"])
-    case("cut-outs pass C1 to C4", quiet(check_cutout.main, [out]) == 0)
+def run(*args):
+    text = io.StringIO()
+    with contextlib.redirect_stdout(text):
+        code = cutout.main([str(a) for a in args])
+    return code, text.getvalue()
 
-    teal = Image.open(out / "01_teal.png")
-    case("corner is transparent", teal.getpixel((0, 0))[3] == 0)
-    case("body is opaque", teal.getpixel((teal.width // 2 + 10, teal.height // 2 - 60))[3] == 255)
 
-    def centre(image):
-        return image.getpixel((image.width // 2 + 10, image.height // 2 - 60))[:3]
-
-    violet = cutout.parse_hex(m.VIOLET)
-    case("despill edge keeps a violet body", centre(Image.open(out / "02_violet.png")) == violet)
-    quiet(cutout.main, [src / "02_violet.png", tmp / "all", "--despill", "all"])
-    case("despill all changes a violet body", centre(Image.open(tmp / "all" / "02_violet.png")) != violet)
-
-    raw = Image.open(src / "02_violet.png")
-
-    def magenta_tint(image):
-        pixels = [image.getpixel((x, y)) for x in range(image.width) for y in range(0, image.height, 4)]
-        return sum(1 for r, g, b, a in pixels if a > 40 and r > 150 and b > 150 and g < 80)
-
-    case("no magenta fringe after keying", magenta_tint(cutout.key_cut(raw)) == 0)
-
-    feet = src / "03_feet_cut_off.png"
-    case("edge: cut-off feet are refused", quiet(cutout.main, [feet, tmp / "e"]) == 1 and not list((tmp / "e").glob("*.png")))
-    case("edge: --force writes it", quiet(cutout.main, [feet, tmp / "f", "--force"]) == 0)
-    case("plate: beige background is refused", quiet(cutout.main, [src / "04_wrong_background.png", tmp / "p"]) == 1)
-    Image.new("RGB", (100, 100), m.MAGENTA).save(tmp / "blank.png")
-    case("empty: plain magenta is refused", quiet(cutout.main, [tmp / "blank.png", tmp / "b"]) == 1)
-    green = m.figure(background="#00FF00", body=m.VIOLET)
-    green.save(tmp / "green.png")
-    case("another key colour works", quiet(cutout.main, [tmp / "green.png", tmp / "g", "--key", "#00FF00"]) == 0
-         and quiet(check_cutout.main, [tmp / "g", "--key", "#00FF00"]) == 0)
-
-    def rules(image):
-        path = tmp / "case.png"
-        image.save(path)
-        return {k for k, v in check_cutout.check(path)["rules"].items() if not v["pass"]}
-
-    def canvas():
-        return Image.new("RGBA", (200, 200), (0, 0, 0, 0))
-
-    def block(box, colour=(31, 122, 122, 255)):
-        im = canvas()
-        ImageDraw.Draw(im).rectangle(box, fill=colour)
-        return im
-
-    case("check: clean block passes", rules(block([50, 50, 149, 149])) == set())
-    case("C1 figure at the edge fails", "C1" in rules(block([0, 50, 100, 150])))
-    case("C2 almost empty fails", "C2" in rules(block([100, 100, 103, 103])))
-    case("C3 opaque image fails", "C3" in rules(Image.new("RGB", (200, 200), m.TEAL)))
-    case("C4 left-over key colour fails", rules(block([50, 50, 149, 149], (255, 0, 255, 255))) == {"C4"})
-
-    case("cli: missing input exits 2", quiet(cutout.main, [tmp / "nope", tmp / "x"]) == 2)
-    case("cli: bad colour exits 2", quiet(cutout.main, [feet, tmp / "x", "--key", "pink"]) == 2)
-    case("cli: no PNG to check exits 2", quiet(check_cutout.main, [tmp / "nope"]) == 2)
+def pixel(rgba, colour):
+    """Number of fully opaque pixels of exactly this colour."""
+    return int(((rgba[..., :3] == colour).all(axis=-1) & (rgba[..., 3] == 255)).sum())
 
 
 def main():
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
-    try:
-        import numpy  # noqa: F401
-        from PIL import Image  # noqa: F401
-    except ImportError:
-        print("ERROR: numpy and Pillow are required: pip install numpy pillow", file=sys.stderr)
-        return 2
-    with tempfile.TemporaryDirectory(prefix="cutout_selftest_") as name:
-        run(Path(name))
-    for label, ok in CASES:
-        if not ok:
-            print(f"FAILED: {label}")
-    passed = sum(ok for _, ok in CASES)
-    print(f"SELFTEST {'OK' if passed == len(CASES) else 'FAILED'} {passed}/{len(CASES)}")
-    return 0 if passed == len(CASES) else 1
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+
+        def made(name, image):
+            image.save(folder / name)
+            return folder / name
+
+        good = made("good.png", samples.plate())
+        code, text = run(good, "--check-only")
+        check("good plate passes the check", code == 0 and "PLATE OK" in text)
+        check("--check-only writes nothing", len(list(folder.iterdir())) == 1)
+
+        out = folder / "out" / "figure.png"
+        code, text = run(good, "-o", out)
+        check("good plate is cut (the two real gaps are reported)", code == 1 and "2 see-through" in text)
+        check("no fringe warning", "fringe" not in text)
+        with Image.open(out) as image:
+            mode, meta = image.mode, dict(image.info)
+            rgba = np.array(image)
+        check("output is a transparent PNG", mode == "RGBA" and rgba[0, 0, 3] == 0)
+        check("output carries no metadata", not meta)
+        check("purple inside the figure survives", pixel(rgba, samples.PURPLE) > 1000)
+        check("pink inside the figure survives", pixel(rgba, samples.PINK) > 300)
+        visible = rgba[..., 3] > 8
+        rows, cols = np.nonzero(visible)
+        check("crop keeps a 24 px margin",
+              rows.min() == 24 and cols.min() == 24
+              and rgba.shape[0] - 1 - rows.max() == 24 and rgba.shape[1] - 1 - cols.max() == 24)
+        check("edge has soft pixels", ((rgba[..., 3] > 0) & (rgba[..., 3] < 255)).any())
+        rgb = rgba[..., :3].astype(np.float32)
+        check("no magenta left among solid pixels",
+              not (cutout.score(rgb)[rgba[..., 3] > 200] > 0.6).any())
+        check("preview is written", (folder / "out" / "figure_preview.png").exists())
+
+        clear = cutout.grow(rgba[..., 3] < 255, 1)
+        torso = rgba[..., :3].astype(int)
+        edge = (rgba[..., 3] == 255) & clear
+        purple = np.abs(torso - samples.PURPLE).max(axis=-1) <= 12
+        check("purple keeps its colour at the edge", (edge & purple).sum() > 100)
+
+        before = out.read_bytes()
+        code, text = run(good, "-o", out)
+        check("existing files are not overwritten", code == 3 and out.read_bytes() == before)
+
+        def refused(name, image, word):
+            code, text = run(made(name, image), "-o", folder / ("cut_" + name))
+            check("refused: " + name[:-4].replace("_", " "),
+                  code == 2 and word in text and not (folder / ("cut_" + name)).exists())
+
+        refused("shadow.png", samples.plate(shadow=True), "off colour")
+        refused("touching_edge.png", samples.plate(drop=52), "bottom edge")
+        refused("white_background.png", Image.new("RGB", samples.SIZE, "white"), "border is not")
+        dull = np.array(samples.plate())
+        dull[(dull == samples.MAGENTA).all(axis=-1)] = (200, 40, 200)
+        refused("dull_magenta.png", Image.fromarray(dull), "off colour")
+        drift = np.array(samples.plate())
+        drift[(drift == samples.MAGENTA).all(axis=-1)] = (215, 40, 215)
+        run(made("drifted.png", Image.fromarray(drift)), "-o", folder / "cut_drifted.png")
+        check("a slightly drifted background is still removed",
+              (folder / "cut_drifted.png").exists()
+              and np.array(Image.open(folder / "cut_drifted.png"))[0, 0, 3] == 0)
+        two = samples.plate(shift=-90, shrink=0.6)
+        right = samples.plate(shift=90, shrink=0.6).crop((180, 0, 360, 480))
+        two.paste(right, (180, 0))
+        refused("two_figures.png", two, "2 large")
+        refused("empty.png", Image.new("RGB", samples.SIZE, samples.MAGENTA), "No figure")
+
+        code, text = run(made("small.png", samples.plate(shrink=0.35)), "-o", folder / "s.png")
+        check("small figure is warned about", code == 1 and "small" in text)
+
+        dotted = samples.plate()
+        ImageDraw.Draw(dotted).rectangle([20, 20, 27, 27], fill=(20, 20, 20))
+        code, text = run(made("speck.png", dotted), "--check-only")
+        check("small separate bit is noted", code == 0 and "1 small separate" in text)
+
+        drawn = folder / "drawn"
+        with contextlib.redirect_stdout(io.StringIO()):
+            samples.main(["--out", str(drawn)])
+        check("example pictures are drawn", len(list(drawn.glob("*.png"))) == 3)
+        code, text = run(drawn / "plate_bad.png", "--check-only")
+        check("bad example is refused for both faults",
+              code == 2 and "bottom edge" in text and "off colour" in text)
+
+    print("SELFTEST %s %d/%d" % ("OK" if all(results) else "FAILED", sum(results), len(results)))
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":

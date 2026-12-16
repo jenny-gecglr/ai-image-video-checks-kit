@@ -12,7 +12,7 @@
 |---|---|---|
 | [flow-prompt-match](skills/flow-prompt-match/) | Checks that each downloaded item carries the prompt its number says it has | Python 3 |
 | [batch-upscale-to-4k-use-google-colab-gpu](skills/batch-upscale-to-4k-use-google-colab-gpu/) | Upscales a zip of images 4x on a Colab GPU, from Drive to Drive | Google account, Colab GPU |
-| [cut-out-figures-no-ai](skills/cut-out-figures-no-ai/) | Cuts a figure off a flat magenta background without an AI model | Python 3, numpy, Pillow |
+| [cut-out-figures-no-ai](skills/cut-out-figures-no-ai/) | Teaches the magenta method: make a figure on flat magenta, then cut it out to a transparent PNG without an AI model | Python 3, numpy, Pillow |
 | [ai-media-qa-gates](skills/ai-media-qa-gates/) | Measures images, clips, downloads, scene timing and the final render | Python 3, numpy, Pillow, ffmpeg |
 
 Every skill folder has its own `README.md` (examples, options, limits) and `SKILL.md`.
@@ -33,15 +33,19 @@ M2 P005: item without a prompt
 RESULT: 2/4 match, 3 problems; do not download yet
 ```
 
-cut-out-figures-no-ai on four drawn sample figures: two clean cuts, two refusals.
+cut-out-figures-no-ai, the magenta method: a figure generated on flat magenta, cut out to a transparent PNG and shown on cream and on dark.
+
+| The plate | The preview of the cutout |
+|---|---|
+| <img src="skills/cut-out-figures-no-ai/examples/plate_good.png" width="240" alt="A drawn person on flat magenta"> | <img src="skills/cut-out-figures-no-ai/examples/cutout_preview.png" width="360" alt="The same person cut out, on a cream and on a dark background"> |
 
 ```
-$ python scripts/cutout.py samples cut
-OK      01_teal.jpg: 327x677 -> 01_teal.png
-OK      02_violet.png: 327x677 -> 02_violet.png
-REFUSED 03_feet_cut_off.png: plate: only 96.9% of the border is #FF00FF; edge: figure reaches the bottom edge of the source
-REFUSED 04_wrong_background.png: plate: only 0.0% of the border is #FF00FF; edge: figure reaches the left, top, right, bottom edge of the source
-CUTOUT: 2/4 written
+$ python scripts/cutout.py examples/plate_good.png -o out/figure.png
+PLATE OK
+cutout:  out/figure.png (230 x 447)
+preview: out/figure_preview.png
+WARN: 2 see-through hole(s), 2269 px in total. On the preview, check that each is a real gap and not a missing piece of the figure.
+Now look at the preview before you use the cutout.
 ```
 
 ## Where each one fits
