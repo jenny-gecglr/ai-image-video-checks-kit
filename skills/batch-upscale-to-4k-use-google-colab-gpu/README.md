@@ -65,20 +65,20 @@ flowchart TD
 Try the planning step on your own computer first. After the two lines below, put a zip of images in a folder named `in`:
 
 ```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
-cd ai-image-video-checks/skills/batch-upscale-to-4k-use-google-colab-gpu
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu
 python scripts/upscale_batch.py --input-dir in --output-dir out --dry-run
 ```
 
 Then in Colab, with a GPU runtime, run these two cells:
 
 ```
-!git clone https://github.com/jenny-gecglr/ai-image-video-checks
+!git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 !pip -q install spandrel
 ```
 
 ```
-%run ai-image-video-checks/skills/batch-upscale-to-4k-use-google-colab-gpu/scripts/upscale_batch.py --input-dir /content/drive/MyDrive/upscale/in --output-dir /content/drive/MyDrive/upscale/out --max-images 3
+%run ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu/scripts/upscale_batch.py --input-dir /content/drive/MyDrive/upscale/in --output-dir /content/drive/MyDrive/upscale/out --max-images 3
 ```
 
 Remove `--max-images 3` when the trial looks right. For thumbnails that must be exactly 3840x2160 (16:9 input), add `--target-size 3840x2160 --quality 95`.
@@ -117,9 +117,9 @@ Exit codes: 0 ok, 1 nothing to do or at least one image failed, 2 bad input.
 
 ```bash
 # skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks/skills/batch-upscale-to-4k-use-google-colab-gpu ~/.claude/skills/
+cp -r ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu ~/.claude/skills/
 ```
 
 Then ask to upscale a batch of images. [SKILL.md](SKILL.md) makes the assistant ask before it uses a Drive folder, leave permission windows and payments to you, and run a three-image trial first.

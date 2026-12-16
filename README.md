@@ -1,8 +1,8 @@
-# ai-image-video-checks
+# ai-image-video-checks-kit
 
-![ai-image-video-checks](assets/banner.jpg)
+![ai-image-video-checks-kit](assets/banner.jpg)
 
-**Catch wrong, broken or mislabelled generated images and clips with code before they reach your edit.**
+**A kit of 4 Claude Code skills that together check generated images and clips with code: the right prompt, 4x upscaling, clean cut-outs and measured quality, before anything reaches your edit.**
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skills](https://img.shields.io/badge/Claude%20Code-4%20skills-582377.svg)
 
@@ -79,17 +79,17 @@ flowchart LR
 ## Install
 
 ```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks/skills/flow-prompt-match ~/.claude/skills/
+cp -r ai-image-video-checks-kit/skills/flow-prompt-match ~/.claude/skills/
 ```
 
-Change the skill name for another one, or copy all of them with `cp -r ai-image-video-checks/skills/* ~/.claude/skills/`. The commands are written for bash; on Windows use Git Bash.
+Change the skill name for another one, or copy all of them with `cp -r ai-image-video-checks-kit/skills/* ~/.claude/skills/`. The commands are written for bash; on Windows use Git Bash.
 
 To try a skill without installing it:
 
 ```bash
-cd ai-image-video-checks/skills/flow-prompt-match
+cd ai-image-video-checks-kit/skills/flow-prompt-match
 python scripts/selftest.py
 ```
 

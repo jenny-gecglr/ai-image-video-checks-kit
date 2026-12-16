@@ -49,8 +49,8 @@ The second tool, `timing_table.py`, answers a different question: during each cl
 ## Quick start
 
 ```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
-cd ai-image-video-checks/skills/flow-prompt-match
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/flow-prompt-match
 python scripts/match_prompts.py examples/prompts.txt examples/items.json --prefix P
 python scripts/timing_table.py examples/prompts.txt examples/narration.srt -o table.md
 ```
@@ -108,9 +108,9 @@ Exit codes: `0` everything matches or the table was written, `1` problems found,
 
 ```bash
 # skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks/skills/flow-prompt-match ~/.claude/skills/
+cp -r ai-image-video-checks-kit/skills/flow-prompt-match ~/.claude/skills/
 ```
 
 Then ask Claude to check the project before downloading.

@@ -60,8 +60,8 @@ Distance is measured in plain RGB.
 ## Quick start
 
 ```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
-cd ai-image-video-checks/skills/cut-out-figures-no-ai
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/cut-out-figures-no-ai
 pip install numpy pillow
 python scripts/make_samples.py samples
 python scripts/cutout.py samples cut
@@ -111,9 +111,9 @@ A note on C1: `cutout.py` adds padding, so its own output always has a margin. C
 
 ```bash
 # skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks/skills/cut-out-figures-no-ai ~/.claude/skills/
+cp -r ai-image-video-checks-kit/skills/cut-out-figures-no-ai ~/.claude/skills/
 ```
 
 Then ask Claude to cut your figures out. `SKILL.md` has the steps and the two points where it waits for your yes.

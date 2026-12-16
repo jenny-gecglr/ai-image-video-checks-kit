@@ -94,8 +94,8 @@ Colour distance is measured in CIELAB (the simple 1976 formula), on a copy shrun
 ## Quick start
 
 ```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
-cd ai-image-video-checks/skills/ai-media-qa-gates
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/ai-media-qa-gates
 pip install numpy pillow
 python scripts/make_samples.py samples
 python scripts/check_image.py samples/images --background cream --config examples/qa.json
@@ -149,9 +149,9 @@ The video resolution default is exactly 1920x1080, with anything 3840 wide or ta
 
 ```bash
 # skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
 mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks/skills/ai-media-qa-gates ~/.claude/skills/
+cp -r ai-image-video-checks-kit/skills/ai-media-qa-gates ~/.claude/skills/
 ```
 
 Then ask Claude to check your generated media. `SKILL.md` tells it which gate to run and when to stop and ask you.
