@@ -4,6 +4,8 @@
 
 **A kit of 4 Claude Code skills that together check generated images and clips with code: the right prompt, 4x upscaling, clean cut-outs and measured quality, before anything reaches your edit.**
 
+*Collection of Claude Code skills, each with a Python CLI*
+
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skills](https://img.shields.io/badge/Claude%20Code-4%20skills-582377.svg)
 
 ## The skills

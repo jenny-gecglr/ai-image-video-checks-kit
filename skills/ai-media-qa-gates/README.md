@@ -2,6 +2,8 @@
 
 **Measure generated images, clips and renders with code, so your eyes only go to the files that need them.**
 
+*Python CLI and Claude Code skill*
+
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-582377.svg) ![Python](https://img.shields.io/badge/Python-3-1F3026.svg)
 
 ## See it in ten seconds

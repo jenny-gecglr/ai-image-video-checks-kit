@@ -1,6 +1,8 @@
-# batch-upscale-to-4k-use-google-colab-gpu
+# Colab Batch Upscaler
 
 **Drop a zip of images into Drive and get every one back 4x larger, without downloading anything through the browser.**
+
+*Python CLI and Claude Code skill*
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-blueviolet)

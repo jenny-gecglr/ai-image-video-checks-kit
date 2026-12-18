@@ -2,6 +2,8 @@
 
 **The magenta method: draw your figure on flat magenta, remove that colour, and get a clean transparent PNG. A bad picture is refused before it is cut.**
 
+*Python CLI and Claude Code skill*
+
 ![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-8A2BE2) ![Language: Python](https://img.shields.io/badge/language-Python-blue)
 
 ## See it in ten seconds
