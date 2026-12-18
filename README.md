@@ -18,7 +18,7 @@ RESULT: 2/4 match, 3 problems; do not download yet
 
 **Needs:** Python 3 for every skill. numpy and Pillow for cut-out-figures-no-ai and ai-media-qa-gates, ffmpeg for ai-media-qa-gates. The upscaler runs in Google Colab and needs a Google account and a GPU runtime.
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skills](https://img.shields.io/badge/Claude%20Code-4%20skills-582377.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skills](https://img.shields.io/badge/Claude%20Code-4%20skills-582377.svg) ![Self-test](https://github.com/jenny-gecglr/ai-image-video-checks-kit/actions/workflows/selftest.yml/badge.svg)
 
 ## Try it, one command
 
