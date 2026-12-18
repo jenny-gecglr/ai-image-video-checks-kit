@@ -177,7 +177,7 @@ def render(tmp, cfg):
     cfg["render"].update(sizes=[[320, 180]])
     size = (320, 180)
 
-    def run(name, frame=None, seconds=3.0, gain=2.0, **kw):
+    def run(name, frame=None, seconds=3.0, gain=5.0, **kw):
         path = tmp / f"{name}.mp4"
         m.movie(path, frame or (lambda t: m.picture(size, shift=t)), size=size, seconds=seconds, gain_db=gain)
         return check_render.check(path, cfg, **kw)

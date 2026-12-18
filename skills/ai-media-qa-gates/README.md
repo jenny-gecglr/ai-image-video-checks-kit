@@ -135,7 +135,7 @@ All of them are in `scripts/qa_common.py` and can be changed in a config file. T
 |---|---|---|
 | Background distance (still) | 25 | 102 images taken as approved: median 5.7, 95th percentile 13.4, max 31.8 (nearest background colour) |
 | Off-palette share (still) | 0.15 | Same set: 95th percentile 0.078, max 0.094 |
-| Motion, first vs last frame | 5.0 | 24 approved clips: minimum 16.7, median 43.7 |
+| Motion, first vs last frame | 8.0 | 24 example clips: minimum 16.7, median 43.7; set to about half the smallest value measured (16.7) |
 | Off-palette share (clip) | 0.20 | Same clips: 95th percentile 0.171, max 0.268 |
 | Video size floor | 200,000 bytes/s | 77 clips at 720p: the smallest was 402,256 bytes/s, floor is about half |
 | Image size floor | 500,000 bytes | Only two real 4K samples; set low to catch empty files |
