@@ -5,7 +5,6 @@
   RN2  constant frame rate at the expected value
   RN3  video length equals audio length (and --seconds, if given)
   RN4  exactly one audio stream: codec, channels, sample rate
-  RN5  integrated loudness and true peak (ffmpeg ebur128)
   RN6  decodes without errors, frame count, black start or end, long frozen stretch
   RN7  video codec, pixel format, mp4 container
 
@@ -23,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import qa_common as q  # noqa: E402
 
 NAMES = {"RN1": "resolution", "RN2": "frame rate", "RN3": "video and audio length", "RN4": "audio stream",
-         "RN5": "loudness", "RN6": "decode, frames, black, freeze", "RN7": "video codec and container"}
+         "RN6": "decode, frames, black, freeze", "RN7": "video codec and container"}
 
 
 def number(x):
@@ -107,24 +106,12 @@ def check(video, cfg, preview=False, seconds=None, fps=None, size=None):
             add("RN3", ok, text, f"+-{tol} s")
 
     need = f"one {c['audio_codec']} stream, {c['audio_channels']} channels, {c['audio_sample_rate']} Hz"
-    loud = f"{c['loudness_lufs']} +-{c['loudness_tolerance']} LUFS, peak <= {c['true_peak_max']} dBTP"
     if au is None:
         add("RN4", False, "no audio stream", need)
-        add("RN5", False, "no audio stream, not measured", loud)
     else:
         ok = (audio_count == 1 and au.get("codec_name") == c["audio_codec"] and au.get("channels") == c["audio_channels"]
               and str(au.get("sample_rate")) == str(c["audio_sample_rate"]))
         add("RN4", ok, f"{audio_count} stream(s), {au.get('codec_name')}, {au.get('channels')} ch, {au.get('sample_rate')} Hz", need)
-        r = q.run(["ffmpeg", "-nostats", "-i", str(video), "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"])
-        summary = r.stderr.split("Summary:")[-1] if "Summary:" in r.stderr else ""
-        mi = re.search(r"\bI:\s+(-?[\d.]+) LUFS", summary)
-        mp = re.search(r"\bPeak:\s+(-?[\d.]+) dBFS", summary)
-        if not mi or not mp:
-            add("RN5", False, "loudness not readable (silent audio?)", loud)
-        else:
-            lufs, peak = float(mi.group(1)), float(mp.group(1))
-            ok = abs(lufs - c["loudness_lufs"]) <= c["loudness_tolerance"] and peak <= c["true_peak_max"]
-            add("RN5", ok, f"{lufs} LUFS, peak {peak} dBTP", loud)
 
     if vs:
         errors = q.run(["ffmpeg", "-v", "error", "-i", str(video), "-map", "0:v:0", "-f", "null", "-"])

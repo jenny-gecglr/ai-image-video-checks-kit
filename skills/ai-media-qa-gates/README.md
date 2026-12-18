@@ -87,7 +87,7 @@ flowchart TD
 | `check_clip.py` | V1 background tone, V2 black bars, V3 subject touching the edge, V4 almost no motion, V5 off-palette share |
 | `check_downloads.py` | D1 one file per id, D2 type, D3 resolution, D4 duration, D5 empty, broken or too small |
 | `check_sync.py` | SY1 picture length against audio, SY2 each sentence inside its scene, SY3 tail after the last word |
-| `check_render.py` | RN1 resolution, RN2 frame rate, RN3 length, RN4 audio format, RN5 loudness, RN6 decode, black and freeze, RN7 codec |
+| `check_render.py` | RN1 resolution, RN2 frame rate, RN3 length, RN4 audio format, RN6 decode, black and freeze, RN7 codec |
 
 Colour distance is measured in CIELAB (the simple 1976 formula), on a copy shrunk to 384 pixels on the long side.
 

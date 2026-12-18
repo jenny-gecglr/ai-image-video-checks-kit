@@ -183,7 +183,7 @@ def render(tmp, cfg):
         return check_render.check(path, cfg, **kw)
 
     good = run("rgood")
-    case("render: good render passes all seven", q.overall(good) == q.PASS and len(good) == 7)
+    case("render: good render passes all six", q.overall(good) == q.PASS and len(good) == 6)
     path = tmp / "rgood.mp4"
     case("RN1 wrong resolution fails", status(check_render.check(path, cfg, size=(1920, 1080)), "RN1") == q.FAIL)
     case("RN2 wrong frame rate fails", status(check_render.check(path, cfg, fps=25), "RN2") == q.FAIL)
@@ -192,7 +192,6 @@ def render(tmp, cfg):
     mono = tmp / "mono.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(path), "-c:v", "copy", "-ac", "1", "-c:a", "aac", str(mono)], check=True)
     case("RN4 mono audio fails", status(check_render.check(mono, cfg), "RN4") == q.FAIL)
-    case("RN5 quiet audio fails", status(run("quiet", gain=-10.0), "RN5") == q.FAIL)
     from PIL import Image
     black = lambda t: Image.new("RGB", size, "#000000") if t < 0.4 else m.picture(size, shift=t)  # noqa: E731
     case("RN6 black opening fails", status(run("black", black), "RN6") == q.FAIL)

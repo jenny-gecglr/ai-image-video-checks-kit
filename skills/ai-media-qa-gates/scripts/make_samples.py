@@ -106,7 +106,6 @@ def build(out):
     (out / "scenes.json").write_text(json.dumps({"scenes": scenes}, indent=1), encoding="utf-8")
 
     movie(out / "render.mp4", lambda t: picture((1920, 1080), shift=t), size=(1920, 1080), seconds=5.0, gain_db=5.0)
-    movie(out / "render_quiet.mp4", lambda t: picture((1920, 1080), shift=t), size=(1920, 1080), seconds=5.0, gain_db=-10.0)
 
 
 def main():

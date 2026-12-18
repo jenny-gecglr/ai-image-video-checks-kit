@@ -1,6 +1,6 @@
 ---
 name: ai-media-qa-gates
-description: Use when generated images, video clips, downloaded generations, an edit plan or a final render need a measured pass/fail check before the next step (background tone, palette, black bars, resolution, file count, narration sync, loudness).
+description: Use when generated images, video clips, downloaded generations, an edit plan or a final render need a measured pass/fail check before the next step (background tone, palette, black bars, resolution, file count, narration sync).
 ---
 
 # ai-media-qa-gates
@@ -18,7 +18,7 @@ The principle: what can be measured is measured by a script. What cannot (anatom
 
 ## Steps
 
-1. **Ask for the targets** before the first check: the background colour or colours, the palette, the expected video resolution, the loudness target. Write them into a project `qa.json` (start from `examples/qa.json`). Approval gate: show the file and wait for a yes.
+1. **Ask for the targets** before the first check: the background colour or colours, the palette, the expected video resolution. Write them into a project `qa.json` (start from `examples/qa.json`). Approval gate: show the file and wait for a yes.
 2. **Stills**, before animating them:
    `python -B ~/.claude/skills/ai-media-qa-gates/scripts/check_image.py IMAGES --background NAME --config qa.json`
    Use `--key-plate` for cut-out figures and `--framed` for pictures with a deliberate frame.
