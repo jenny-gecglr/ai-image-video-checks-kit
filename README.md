@@ -89,7 +89,70 @@ flowchart LR
     class L,R cGate
     class E cOut
     classDef cBase fill:#1F3026,stroke:#8F8E66,color:#C7B3A3,stroke-width:1.5px
-    classDef cGate fill:#582377,stroke:#A3787B,color:#E6D9CC,stroke-width:1.5px
+    classDef cGate fill:#4D1C2C,stroke:#A3787B,color:#E6D9CC,stroke-width:1.5px
+    classDef cTool fill:#C7B3A3,stroke:#8F8E66,color:#1D0C15,stroke-width:1.5px
+    classDef cOut fill:#77732C,stroke:#C7B3A3,color:#F2E8DD,stroke-width:1.5px
+```
+
+## How it works
+
+Claude Code follows the steps in each SKILL.md; the Python scripts check and process the files, and a person decides at the marked gates.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Georgia, serif","primaryColor":"#1F3026","primaryTextColor":"#C7B3A3","primaryBorderColor":"#8F8E66","lineColor":"#8F8E66","tertiaryTextColor":"#C7B3A3","edgeLabelBackground":"#1F3026"}}}%%
+flowchart TD
+    IN1["Numbered prompt list and the prompt stored on each generated item"]
+    IN2["Downloaded images, clips, magenta plates, edit plan and final render"]
+    IN3["Zip files of images in a Drive folder"]
+    ORCH["Claude Code follows the step order in each SKILL.md"]
+    ST{"Self test of the skill ends in SELFTEST OK, also run in CI"}
+    MP["match_prompts.py checks names against prompts, rules M1 to M6"]
+    AP1{"Human approval: renames, paid regeneration, then download"}
+    AP2{"Human approval: Drive consent window before the run, then a look at a 3 image trial"}
+    UP["upscale_batch.py runs Real-ESRGAN x4plus on a Colab GPU"]
+    CO["cutout.py checks the magenta plate"]
+    REF["Exit code 2: plate refused, nothing written, ask the generator again"]
+    CUT["cutout.py removes the magenta and writes cutout and preview"]
+    AP3{"Human approval: the user looks at the preview"}
+    TGT{"Human approval: targets written to qa.json"}
+    QA["check_image, check_clip, check_downloads, check_sync, check_render"]
+    RES["PASS, FAIL, REVIEW or SKIP per rule; exit 1 on any FAIL, 2 on bad input, else 0"]
+    REV{"Human review: open every REVIEW file, approve any paid regeneration"}
+    ERR["Error handling: exit 2 or 3 on bad input or file errors, no file overwritten (the upscaler only with --overwrite), a failed image does not stop the batch, finished images skipped on rerun"]
+    OUT["Files ready for the edit: matched downloads, 4K JPEGs with previews, transparent PNGs, measured clips and render"]
+
+    IN1 --> ORCH
+    IN2 --> ORCH
+    IN3 --> ORCH
+    ORCH --> ST
+    ST -->|"OK"| MP
+    ST -->|"OK"| UP
+    ST -->|"OK"| CO
+    ST -->|"OK"| TGT
+    MP --> AP1
+    AP1 -.->|"downloaded files"| IN2
+    UP --> AP2
+    AP2 -->|"full run after yes"| OUT
+    CO -->|"exit 2"| REF
+    CO -->|"PLATE OK"| CUT
+    CUT --> AP3
+    AP3 -->|"yes"| OUT
+    TGT --> QA
+    QA --> RES
+    RES --> REV
+    REV --> OUT
+    MP -.-> ERR
+    UP -.-> ERR
+    CUT -.-> ERR
+    QA -.-> ERR
+
+    class IN1,IN2,IN3,ORCH cBase
+    class MP,UP,CO,CUT,QA,RES cTool
+    class AP1,AP2,AP3,TGT,REV cGate
+    class ST,REF,ERR cBase
+    class OUT cOut
+    classDef cBase fill:#1F3026,stroke:#8F8E66,color:#C7B3A3,stroke-width:1.5px
+    classDef cGate fill:#4D1C2C,stroke:#A3787B,color:#E6D9CC,stroke-width:1.5px
     classDef cTool fill:#C7B3A3,stroke:#8F8E66,color:#1D0C15,stroke-width:1.5px
     classDef cOut fill:#77732C,stroke:#C7B3A3,color:#F2E8DD,stroke-width:1.5px
 ```
