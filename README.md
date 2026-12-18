@@ -1,12 +1,44 @@
 # ai-image-video-checks-kit
 
-![ai-image-video-checks-kit](assets/banner.jpg)
+<img src="assets/banner.jpg" alt="ai-image-video-checks-kit" width="770">
 
 **A kit of 4 Claude Code skills that together check generated images and clips with code: the right prompt, 4x upscaling, clean cut-outs and measured quality, before anything reaches your edit.**
 
 *Collection of Claude Code skills, each with a Python CLI*
 
+A video made from generated media has hundreds of files, and the mistakes look alike: a clip renamed to the wrong number, a background left around a figure, a 720p file among 4K ones, a download that never finished. These skills measure what can be measured, so your eyes can go to what a number cannot judge. Here is flow-prompt-match on its example files, where two items were swapped and one extra attempt was left in the project:
+
+```
+$ python scripts/match_prompts.py examples/prompts.txt examples/items.json --prefix P
+M3 P003 (image): different prompt; it is the prompt of P004
+M3 P004 (image): different prompt; it is the prompt of P003
+M2 P005: item without a prompt
+RESULT: 2/4 match, 3 problems; do not download yet
+```
+
+**Needs:** Python 3 for every skill. numpy and Pillow for cut-out-figures-no-ai and ai-media-qa-gates, ffmpeg for ai-media-qa-gates. The upscaler runs in Google Colab and needs a Google account and a GPU runtime.
+
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) ![Claude Code skills](https://img.shields.io/badge/Claude%20Code-4%20skills-582377.svg)
+
+## Try it, one command
+
+```bash
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/flow-prompt-match
+python scripts/match_prompts.py examples/prompts.txt examples/items.json --prefix P
+```
+
+It prints the four lines shown above. Each skill folder has its own README with a sample to try.
+
+## Install as Claude Code skills
+
+```bash
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+mkdir -p ~/.claude/skills
+cp -r ai-image-video-checks-kit/skills/flow-prompt-match ~/.claude/skills/
+```
+
+Change the skill name for another one, or copy all of them with `cp -r ai-image-video-checks-kit/skills/* ~/.claude/skills/`. The commands are written for bash; on Windows use Git Bash.
 
 ## The skills
 
@@ -19,23 +51,9 @@
 
 Every skill folder has its own `README.md` (examples, options, limits) and `SKILL.md`.
 
-## Why this exists
+## The magenta method in one picture
 
-A video made from generated media has hundreds of files, and the mistakes look alike: a clip renamed to the wrong number, a background left around a figure, a 720p file among 4K ones, a download that never finished. After the hundredth similar picture nobody sees them. These skills measure what can be measured, so your eyes can go to what a number cannot judge.
-
-## See it in ten seconds
-
-flow-prompt-match on its example files, where two items were swapped and one extra attempt was left in the project:
-
-```
-$ python scripts/match_prompts.py examples/prompts.txt examples/items.json --prefix P
-M3 P003 (image): different prompt; it is the prompt of P004
-M3 P004 (image): different prompt; it is the prompt of P003
-M2 P005: item without a prompt
-RESULT: 2/4 match, 3 problems; do not download yet
-```
-
-cut-out-figures-no-ai, the magenta method: a figure generated on flat magenta, cut out to a transparent PNG and shown on cream and on dark.
+cut-out-figures-no-ai: a figure generated on flat magenta, cut out to a transparent PNG and shown on cream and on dark.
 
 | The plate | The preview of the cutout |
 |---|---|
@@ -81,23 +99,6 @@ flowchart LR
 | Repository | How it relates |
 |---|---|
 | [google-flow-video-image-generator](https://github.com/jenny-gecglr/google-flow-video-image-generator) | Generates numbered images and video in Google Flow: the kind of output these checks are made for. |
-
-## Install
-
-```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks-kit/skills/flow-prompt-match ~/.claude/skills/
-```
-
-Change the skill name for another one, or copy all of them with `cp -r ai-image-video-checks-kit/skills/* ~/.claude/skills/`. The commands are written for bash; on Windows use Git Bash.
-
-To try a skill without installing it:
-
-```bash
-cd ai-image-video-checks-kit/skills/flow-prompt-match
-python scripts/selftest.py
-```
 
 ## Limits
 

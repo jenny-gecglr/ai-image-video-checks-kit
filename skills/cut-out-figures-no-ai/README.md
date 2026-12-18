@@ -4,17 +4,11 @@
 
 *Python CLI and Claude Code skill*
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-8A2BE2) ![Language: Python](https://img.shields.io/badge/language-Python-blue)
-
-## See it in ten seconds
+You ask your image generator for the figure on pure `#FF00FF`, and one command checks that picture, cuts the magenta away and writes a transparent PNG plus a preview on cream and on dark. No AI model runs here, only a colour rule you can read.
 
 | The plate | The preview of the cutout, on cream and on dark |
 |---|---|
 | <img src="examples/plate_good.png" width="240" alt="A drawn person on flat magenta"> | <img src="examples/cutout_preview.png" width="360" alt="The same person cut out, on a cream and on a dark background"> |
-
-```
-python scripts/cutout.py examples/plate_good.png -o out/figure.png
-```
 
 ```
 PLATE OK
@@ -25,6 +19,32 @@ Now look at the preview before you use the cutout.
 ```
 
 Here the two holes are real: they are the gaps between the arms and the body. The purple shirt and the pink scarf stay. The sample figure is drawn by `scripts/make_samples.py` from simple shapes.
+
+**Needs:** Python 3 with numpy and Pillow. Any image generator makes the plate; the script does not call one.
+
+![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-8A2BE2) ![Language: Python](https://img.shields.io/badge/language-Python-blue)
+
+## Try it on the sample plate
+
+```
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/cut-out-figures-no-ai
+pip install numpy pillow
+python scripts/cutout.py examples/plate_good.png -o out/figure.png
+```
+
+It prints the lines shown above and writes `out/figure.png` and `out/figure_preview.png`.
+
+## Use it as a Claude Code skill
+
+```
+# skip the clone if you already have it
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+mkdir -p ~/.claude/skills
+cp -r ai-image-video-checks-kit/skills/cut-out-figures-no-ai ~/.claude/skills/
+```
+
+Then ask Claude Code for a character or object with a transparent background. `SKILL.md` gives it the prompt block, makes it check the plate first and makes it wait for your yes on the preview.
 
 ## The magenta method
 
@@ -55,7 +75,7 @@ A picture like this is called a plate.
 | <img src="examples/plate_good.png" width="240" alt="Good plate: the whole figure on flat magenta"> | <img src="examples/plate_bad.png" width="240" alt="Bad plate: feet at the bottom edge and a shadow under them"> |
 | Whole figure, space all around, one flat colour | The feet run off the bottom and there is a shadow under them |
 
-What the script says about the bad one:
+What the script says about the bad one, with `python scripts/cutout.py examples/plate_bad.png --check-only`:
 
 ```
 PLATE REFUSED, nothing written.
@@ -107,17 +127,6 @@ flowchart TD
 
 **The cut.** Pixels scoring 0.9 or more are removed, wherever they are, so gaps inside the figure open up. Only a narrow band next to them (3 px by default) is softened. There, each pixel is read as a mix of magenta and the figure colour just inside the edge, and the magenta part is taken out. Pixels further inside are not touched.
 
-## Quick start
-
-```
-git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-cd ai-image-video-checks-kit/skills/cut-out-figures-no-ai
-pip install numpy pillow
-python scripts/selftest.py
-python scripts/cutout.py examples/plate_bad.png --check-only
-python scripts/cutout.py examples/plate_good.png -o out/figure.png
-```
-
 ## Options
 
 | Option | Meaning | Default |
@@ -137,17 +146,6 @@ python scripts/cutout.py examples/plate_good.png -o out/figure.png
 | 3 | File problem, for example the output already exists |
 
 An existing file is never overwritten.
-
-## Use it as a Claude Code skill
-
-```
-# skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks-kit/skills/cut-out-figures-no-ai ~/.claude/skills/
-```
-
-Then ask Claude Code for a character or object with a transparent background. `SKILL.md` gives it the prompt block, makes it check the plate first and makes it wait for your yes on the preview.
 
 ## What makes it different
 
@@ -180,7 +178,7 @@ Then ask Claude Code for a character or object with a transparent background. `S
 python scripts/selftest.py
 ```
 
-It draws good and bad plates in a temporary folder, cuts them and ends with `SELFTEST OK 24/24`.
+It draws good and bad plates in a temporary folder, cuts them and ends with `SELFTEST OK 25/25`.
 
 To draw the example pictures into a new folder:
 

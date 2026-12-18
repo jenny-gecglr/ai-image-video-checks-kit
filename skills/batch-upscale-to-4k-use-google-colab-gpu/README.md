@@ -4,16 +4,10 @@
 
 *Python CLI and Claude Code skill*
 
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-blueviolet)
-![Python: torch and spandrel on Colab](https://img.shields.io/badge/python-torch%20and%20spandrel%20on%20Colab-informational)
-
-## See it in ten seconds
-
-A dry run on a sample zip holding two scenes, one same-named retry, one earlier `_4K` result and a text file. Dry run needs no GPU:
+The script reads zips from a Drive folder, upscales each image 4x with Real-ESRGAN on a Colab GPU and writes the large file and a small preview straight back to Drive. A dry run on any computer shows the plan first. Here it is on a sample zip holding two scenes, one same-named retry, one earlier `_4K` result and a text file:
 
 ```text
-$ python upscale_batch.py --input-dir in --output-dir out --dry-run
+$ python scripts/upscale_batch.py --input-dir in --output-dir out --dry-run
 scenes.zip: 3 image(s)
   retry/scene_01.png -> scene_01_4K.jpg
   scene_01.png -> scene_01_2_4K.jpg
@@ -21,7 +15,62 @@ scenes.zip: 3 image(s)
 Dry run: 3 image(s), nothing written.
 ```
 
-The old `_4K` file is left out, and the two `scene_01` files do not overwrite each other.
+The old `_4K` file and the text file are left out, and the two `scene_01` files do not overwrite each other.
+
+**Needs:** Python 3.8+ for the dry run. The upscaling itself runs only in Google Colab: a Google account, a GPU runtime (free access is not guaranteed, it may use paid compute units) and `pip install spandrel`.
+
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg) ![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-blueviolet) ![Python: torch and spandrel on Colab](https://img.shields.io/badge/python-torch%20and%20spandrel%20on%20Colab-informational)
+
+## Try it, no GPU needed
+
+Clone it, put a zip of images in a folder named `in` next to the `scripts` folder, and run the dry run:
+
+```bash
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+cd ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu
+python scripts/upscale_batch.py --input-dir in --output-dir out --dry-run
+```
+
+It prints the plan, as above, and writes nothing.
+
+### Run it on a Colab GPU
+
+This step needs your Google account and a GPU runtime. In Colab, run these two cells:
+
+```
+!git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+!pip -q install spandrel
+```
+
+```
+%run ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu/scripts/upscale_batch.py --input-dir /content/drive/MyDrive/upscale/in --output-dir /content/drive/MyDrive/upscale/out --max-images 3
+```
+
+Approve the Drive permission window yourself. Remove `--max-images 3` when the trial looks right. For thumbnails that must be exactly 3840x2160 (16:9 input), add `--target-size 3840x2160 --quality 95`.
+
+### Measured numbers
+
+From runs in November 2026 with an earlier, hard-coded version of this script on a Colab L4 GPU:
+
+| Measure | Value |
+|---|---|
+| Input and output size | 1376x768 to 5504x3072 |
+| Time per image | 4.2 to 4.3 s (first image about 6 s) |
+| 37 images | 157 to 159 s |
+| Large JPEG, quality 92 | about 2.1 MB per image |
+
+Other GPUs, input sizes and settings will give other numbers.
+
+## Use it as a Claude Code skill
+
+```bash
+# skip the clone if you already have it
+git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
+mkdir -p ~/.claude/skills
+cp -r ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu ~/.claude/skills/
+```
+
+Then ask to upscale a batch of images. [SKILL.md](SKILL.md) makes the assistant ask before it uses a Drive folder, leave permission windows and payments to you, and run a three-image trial first.
 
 ## Why this exists
 
@@ -62,42 +111,6 @@ flowchart TD
 2. Run the script in a GPU runtime and approve the Drive permission window yourself.
 3. Review the previews, then use the large files.
 
-## Quick start
-
-Try the planning step on your own computer first. After the two lines below, put a zip of images in a folder named `in`:
-
-```bash
-git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-cd ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu
-python scripts/upscale_batch.py --input-dir in --output-dir out --dry-run
-```
-
-Then in Colab, with a GPU runtime, run these two cells:
-
-```
-!git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-!pip -q install spandrel
-```
-
-```
-%run ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu/scripts/upscale_batch.py --input-dir /content/drive/MyDrive/upscale/in --output-dir /content/drive/MyDrive/upscale/out --max-images 3
-```
-
-Remove `--max-images 3` when the trial looks right. For thumbnails that must be exactly 3840x2160 (16:9 input), add `--target-size 3840x2160 --quality 95`.
-
-### Measured numbers
-
-From runs in November 2026 with an earlier, hard-coded version of this script on a Colab L4 GPU:
-
-| Measure | Value |
-|---|---|
-| Input and output size | 1376x768 to 5504x3072 |
-| Time per image | 4.2 to 4.3 s (first image about 6 s) |
-| 37 images | 157 to 159 s |
-| Large JPEG, quality 92 | about 2.1 MB per image |
-
-Other GPUs, input sizes and settings will give other numbers.
-
 ## Options
 
 | Option | Default | Use |
@@ -114,17 +127,6 @@ Other GPUs, input sizes and settings will give other numbers.
 | `--dry-run` | off | List the work, write nothing |
 
 Exit codes: 0 ok, 1 nothing to do or at least one image failed, 2 bad input.
-
-## Use it as a Claude Code skill
-
-```bash
-# skip the clone if you already have it
-git clone https://github.com/jenny-gecglr/ai-image-video-checks-kit
-mkdir -p ~/.claude/skills
-cp -r ai-image-video-checks-kit/skills/batch-upscale-to-4k-use-google-colab-gpu ~/.claude/skills/
-```
-
-Then ask to upscale a batch of images. [SKILL.md](SKILL.md) makes the assistant ask before it uses a Drive folder, leave permission windows and payments to you, and run a three-image trial first.
 
 ## What makes it different
 
