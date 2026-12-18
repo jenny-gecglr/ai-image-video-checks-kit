@@ -1,0 +1,35 @@
+name: selftest
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow and NumPy
+        run: python -m pip install Pillow numpy
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Self test, ai-media-qa-gates
+        working-directory: skills/ai-media-qa-gates
+        run: python -X utf8 scripts/selftest.py
+      - name: Self test, batch-upscale-to-4k-use-google-colab-gpu
+        working-directory: skills/batch-upscale-to-4k-use-google-colab-gpu
+        run: python -X utf8 scripts/selftest.py
+      - name: Self test, cut-out-figures-no-ai
+        working-directory: skills/cut-out-figures-no-ai
+        run: python -X utf8 scripts/selftest.py
+      - name: Self test, flow-prompt-match
+        working-directory: skills/flow-prompt-match
+        run: python -X utf8 scripts/selftest.py
